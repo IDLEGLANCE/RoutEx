@@ -61,6 +61,24 @@ public sealed partial class SettingsPage : UserControl
         Taps.NoDoubleTap(TabAbout);
         BackBtn.Tapped += (_, _) => CloseRequested?.Invoke();
 
+        // GitHub link in the About tab: same hover behaviour as the back button.
+        var ghIdle = new SolidColorBrush(Color.FromArgb(0, Chip.R, Chip.G, Chip.B));
+        GitHubBtn.Background = ghIdle;
+        GitHubBtn.BackgroundTransition = new BrushTransition { Duration = TimeSpan.FromMilliseconds(140) };
+        GitHubBtn.PointerEntered += (_, _) =>
+        {
+            GitHubBtn.Background = new SolidColorBrush(Chip);
+            GitHubLabel.Foreground = GitHubIcon.Foreground = new SolidColorBrush(Accent);
+        };
+        GitHubBtn.PointerExited += (_, _) =>
+        {
+            GitHubBtn.Background = ghIdle;
+            GitHubLabel.Foreground = GitHubIcon.Foreground = new SolidColorBrush(Mute);
+        };
+        Taps.NoDoubleTap(GitHubBtn);
+        GitHubBtn.Tapped += async (_, _) =>
+            await Windows.System.Launcher.LaunchUriAsync(new Uri(AppInfo.RepoUrl));
+
         TabGeneral.Tapped += (_, _) => ShowTab(false);
         TabAbout.Tapped += (_, _) => ShowTab(true);
 
