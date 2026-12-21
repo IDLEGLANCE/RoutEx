@@ -4,12 +4,12 @@
 
 **Play your PC's sound on several devices at once.** Two pairs of headphones, or headphones and speakers, each with its own volume and delay.
 
-![Version](https://img.shields.io/badge/version-26.12.1-B9A7FF?labelColor=262033)
+[![Version](https://img.shields.io/badge/version-26.12.1-B9A7FF?labelColor=262033)](../../releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-B9A7FF?labelColor=262033)](#install)
 [![Made with](https://img.shields.io/badge/made%20with-C%23%20%C2%B7%20WinUI%203-B9A7FF?labelColor=262033)](https://learn.microsoft.com/windows/apps/winui/winui3/)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-B9A7FF?labelColor=262033)](LICENSE)
 
-[Features](#features) · [Usage](#usage) · [Build](#build-from-source) · [License](#license) · [GitHub](https://github.com/IDLEGLANCE/RoutEx)
+[Download](../../releases) · [Features](#features) · [Usage](#usage) · [Build](#build-from-source) · [License](#license) · [GitHub](https://github.com/IDLEGLANCE/RoutEx)
 
 ---
 
@@ -30,7 +30,7 @@
 
 ## Install
 
-Download `RoutEx-Setup-<version>.exe` from the Releases page. It installs for the current user only, needs no admin rights and adds a Start menu entry. Running the setup again offers an update or an uninstall that also removes your data.
+Download `RoutEx-Setup-<version>.exe` from [Releases](../../releases). It installs for the current user only, needs no admin rights and adds a Start menu entry. Running the setup again offers an update or an uninstall that also removes your data.
 
 > [!NOTE]
 > The builds are not code-signed, so Windows SmartScreen may warn on first start. Choose **More info → Run anyway**.
