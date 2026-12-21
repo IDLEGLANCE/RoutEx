@@ -1,0 +1,9 @@
+# Build output and local files
+bin/
+obj/
+Build/
+publish/
+installer/Output/
+.vs/
+*.user
+*.suo

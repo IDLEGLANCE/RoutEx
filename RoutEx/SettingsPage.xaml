@@ -1,0 +1,132 @@
+<UserControl
+    x:Class="RoutEx.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:RoutEx">
+
+    <!-- Transparent so that the grid background of the main window is visible here, too. -->
+    <Grid x:Name="Layer" Background="Transparent" Opacity="0">
+        <Grid.RenderTransform>
+            <TranslateTransform x:Name="LayerY" Y="18" />
+        </Grid.RenderTransform>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="32,0,32,32">
+
+                <!-- Header: only the back button on the left -->
+                <Grid Height="44" Margin="0,0,0,18">
+                    <Border x:Name="BackBtn" Width="44" Height="44" CornerRadius="14" Background="Transparent" HorizontalAlignment="Left">
+                        <TextBlock x:Name="BackIcon" Text="&#xE72B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="16" Foreground="#A79FB8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Grid>
+
+                <!-- Tabs: pill with a sliding marker -->
+                <Grid Width="310" Height="48" CornerRadius="24" Background="#130F1B" BorderBrush="#1FFFFFFF"
+                      BorderThickness="1" Padding="4" HorizontalAlignment="Center" Margin="0,0,0,22">
+                    <Border x:Name="TabHi" Width="150" Height="38" CornerRadius="19" Background="#B9A7FF"
+                            HorizontalAlignment="Left">
+                        <Border.RenderTransform>
+                            <TranslateTransform x:Name="TabHiX" />
+                        </Border.RenderTransform>
+                    </Border>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid x:Name="TabGeneral" Background="Transparent">
+                            <TextBlock x:Name="TabGeneralText" Text="General" FontSize="14" FontWeight="Medium"
+                                       Foreground="#1A1424" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid x:Name="TabAbout" Grid.Column="1" Background="Transparent">
+                            <TextBlock x:Name="TabAboutText" Text="About" FontSize="14" FontWeight="Medium"
+                                       Foreground="#A79FB8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                    </Grid>
+                </Grid>
+
+                <!-- General -->
+                <Border x:Name="GeneralPanel" Background="#130F1B" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="26">
+                    <StackPanel>
+                        <Grid Padding="22,18" ColumnSpacing="18">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="Start with Windows" FontSize="16" FontWeight="Medium" Foreground="#F4EFFA" />
+                                <TextBlock Text="RoutEx starts automatically when you sign in" FontSize="12" Foreground="#A79FB8" />
+                            </StackPanel>
+                            <local:PillToggle x:Name="StartToggle" Grid.Column="1" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Border BorderBrush="#1FFFFFFF" BorderThickness="0,1,0,0">
+                            <Grid Padding="22,18" ColumnSpacing="18">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Keep running in tray" FontSize="16" FontWeight="Medium" Foreground="#F4EFFA" />
+                                    <TextBlock Text="Closing the window keeps RoutEx running in the background" FontSize="12" Foreground="#A79FB8" />
+                                </StackPanel>
+                                <local:PillToggle x:Name="TrayToggle" Grid.Column="1" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+                        <Border BorderBrush="#1FFFFFFF" BorderThickness="0,1,0,0">
+                            <Grid Padding="22,18" ColumnSpacing="18">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Start minimized" FontSize="16" FontWeight="Medium" Foreground="#F4EFFA" />
+                                    <TextBlock Text="RoutEx starts hidden in the tray" FontSize="12" Foreground="#A79FB8" />
+                                </StackPanel>
+                                <local:PillToggle x:Name="MinToggle" Grid.Column="1" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+                        <Border BorderBrush="#1FFFFFFF" BorderThickness="0,1,0,0">
+                            <Grid Padding="22,18" ColumnSpacing="18">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Output buffer" FontSize="16" FontWeight="Medium" Foreground="#F4EFFA" />
+                                    <TextBlock Text="Smaller means less delay, larger is more stable" FontSize="12" Foreground="#A79FB8" />
+                                </StackPanel>
+                                <!-- Segmented choice in the Material You style: pill with an outline, the chosen segment filled with a check mark. -->
+                                <Border Grid.Column="1" CornerRadius="23" BorderBrush="#2EFFFFFF" BorderThickness="1" Padding="4"
+                                        VerticalAlignment="Center">
+                                    <StackPanel x:Name="BufferPills" Orientation="Horizontal" Spacing="4" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- About -->
+                <StackPanel x:Name="AboutPanel" Visibility="Collapsed">
+                    <Border Background="#130F1B" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="26" Padding="22,32">
+                        <StackPanel Spacing="6" HorizontalAlignment="Center">
+                            <TextBlock Text="RoutEx" FontFamily="Bahnschrift" FontSize="34" Foreground="#F4EFFA" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="VersionText" FontFamily="Bahnschrift" FontSize="16" Foreground="#B9A7FF" HorizontalAlignment="Center" />
+                            <TextBlock Text="Route your sound." FontSize="12"
+                                       Foreground="#A79FB8" HorizontalAlignment="Center" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="LICENSES" FontSize="12" CharacterSpacing="100" Foreground="#A79FB8" Margin="6,24,0,10" />
+                    <Border Background="#130F1B" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="26">
+                        <StackPanel x:Name="LicenseList" />
+                    </Border>
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

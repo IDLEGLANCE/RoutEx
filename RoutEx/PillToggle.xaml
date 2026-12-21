@@ -1,0 +1,17 @@
+<UserControl
+    x:Class="RoutEx.PillToggle"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid x:Name="Host" Width="52" Height="30" Background="Transparent">
+        <Border x:Name="OffBg" CornerRadius="15" Background="#262033" />
+        <Border x:Name="OnBg" CornerRadius="15" Background="#B9A7FF" Opacity="0" />
+        <Grid x:Name="KnobHost" Width="22" Height="22" HorizontalAlignment="Left" Margin="4,0,0,0">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="KnobX" />
+            </Grid.RenderTransform>
+            <Ellipse x:Name="KnobOff" Fill="#A79FB8" />
+            <Ellipse x:Name="KnobOn" Fill="#1A1424" Opacity="0" />
+        </Grid>
+    </Grid>
+</UserControl>
