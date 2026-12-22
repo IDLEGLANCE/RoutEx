@@ -95,6 +95,12 @@
                                    FontSize="16" Foreground="#A79FB8" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
+                <!-- Small dot on the gear: a newer version is available. -->
+                <Grid x:Name="UpdateDot" Grid.Column="2" Width="10" Height="10" IsHitTestVisible="False"
+                      HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed">
+                    <Grid x:Name="UpdateDotGlow" />
+                    <Ellipse x:Name="UpdateDotShape" Width="10" Height="10" Fill="#B9A7FF" />
+                </Grid>
             </Grid>
 
             <Border x:Name="DevicesCard" Grid.Row="2" VerticalAlignment="Top" Background="#B3130F1B" BorderBrush="#1FFFFFFF"

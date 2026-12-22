@@ -8,7 +8,8 @@ public record DeviceSettings(bool On, double Volume, int Delay, bool Muted, stri
     bool Except = false, string[]? Excluded = null);
 
 /// <summary>General settings from the "General" tab.</summary>
-public record GeneralSettings(bool StartWithWindows, bool RunInTray, bool StartMinimized, int BufferMs)
+public record GeneralSettings(bool StartWithWindows, bool RunInTray, bool StartMinimized, int BufferMs,
+    bool AutoUpdate = true)
 {
     public static GeneralSettings Default => new(false, false, false, 10);
 }

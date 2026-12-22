@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -43,6 +43,10 @@ public sealed partial class SettingsPage : UserControl
         StartToggle.Toggled += on => { _s = _s with { StartWithWindows = on }; Persist(); };
         TrayToggle.Toggled += on => { _s = _s with { RunInTray = on }; Persist(); };
         MinToggle.Toggled += on => { _s = _s with { StartMinimized = on }; Persist(); };
+
+        UpdateToggle.IsOn = _s.AutoUpdate;
+        UpdateToggle.Toggled += on => { _s = _s with { AutoUpdate = on }; Persist(); };
+        InitUpdateButton();
 
         BuildBufferPills();
         VersionText.Text = $"Version {AppInfo.Version}";
@@ -89,6 +93,79 @@ public sealed partial class SettingsPage : UserControl
         Layer.KeyboardAccelerators.Add(esc);
     }
 
+    // ---- Update check ----
+    private static readonly Color AccentLight = Color.FromArgb(255, 0xD3, 0xC7, 0xFF);
+    private Microsoft.UI.Composition.DropShadow? _updateShadow;
+    private bool _checking, _updateHover;
+
+    /// <summary>A check has finished (the gear shows a dot when a newer version exists).</summary>
+    public event Action? UpdateChecked;
+
+    private void InitUpdateButton()
+    {
+        UpdateBtn.BackgroundTransition = new BrushTransition { Duration = TimeSpan.FromMilliseconds(140) };
+        UpdateBtn.PointerEntered += (_, _) => { _updateHover = true; PaintUpdateButton(); };
+        UpdateBtn.PointerExited += (_, _) => { _updateHover = false; PaintUpdateButton(); };
+        UpdateFill.Loaded += (_, _) => ShowUpdateGlow();
+        UpdateFill.SizeChanged += (_, _) => ShowUpdateGlow();
+        Taps.NoDoubleTap(UpdateBtn);
+        UpdateBtn.Tapped += async (_, _) =>
+        {
+            if (UpdateChecker.Available is { } version)
+            {
+                // Only opens the release page, nothing is downloaded or installed by the app.
+                await Windows.System.Launcher.LaunchUriAsync(new Uri(UpdateChecker.ReleaseUrl(version)));
+                return;
+            }
+            if (_checking) return;
+            _checking = true;
+            UpdateLabel.Text = "Checking\u2026";
+            var reached = await UpdateChecker.CheckAsync();
+            _checking = false;
+            ShowUpdateState();
+            UpdateChecked?.Invoke();
+            if (UpdateChecker.Available != null) return;
+            // Short answer in place of the slogan.
+            SloganText.Text = reached ? "You\u2019re up to date." : "Couldn\u2019t reach GitHub.";
+            await Task.Delay(3000);
+            ShowUpdateState();
+        };
+        ShowUpdateState();
+    }
+
+    /// <summary>Brings button and text up to date with the last check.</summary>
+    public void ShowUpdateState()
+    {
+        if (_checking) return;
+        var version = UpdateChecker.Available;
+        SloganText.Text = version == null ? "Route your sound." : "A new version is available.";
+        UpdateLabel.Text = version == null ? "Check for updates" : $"Download {version}";
+        UpdateIcon.Text = version == null ? "\uE72C" : "\uE896";
+        PaintUpdateButton();
+        ShowUpdateGlow();
+    }
+
+    private void PaintUpdateButton()
+    {
+        var available = UpdateChecker.Available != null;
+        UpdateFill.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+        UpdateFill.Fill = new SolidColorBrush(_updateHover ? AccentLight : Accent);
+        var clear = Color.FromArgb(0, Chip.R, Chip.G, Chip.B);
+        UpdateBtn.Background = new SolidColorBrush(!available && _updateHover ? Chip : clear);
+        UpdateBtn.BorderBrush = new SolidColorBrush(available ? Color.FromArgb(0, 255, 255, 255) : Color.FromArgb(0x2E, 255, 255, 255));
+        UpdateLabel.Foreground = UpdateIcon.Foreground =
+            new SolidColorBrush(available ? Dark : _updateHover ? Accent : Mute);
+    }
+
+    private void ShowUpdateGlow()
+    {
+        var available = UpdateChecker.Available != null;
+        if (_updateShadow != null) _updateShadow.Opacity = available ? 0.7f : 0f;
+        if (!available || UpdateFill.ActualWidth <= 0 || _updateShadow != null) return;
+        var size = new System.Numerics.Vector2((float)UpdateFill.ActualWidth, (float)UpdateFill.ActualHeight);
+        (_updateShadow, _) = Glow.Create(UpdateGlow, Accent, 14, 0.7f, size, Glow.Mask(UpdateFill));
+    }
+
     private void Persist()
     {
         SettingsStore.SaveGeneral(_s);
@@ -100,6 +177,7 @@ public sealed partial class SettingsPage : UserControl
     {
         Visibility = Visibility.Visible;
         ShowTab(false, animate: false);
+        ShowUpdateState();
         Run(null, (Layer, "Opacity", 0, 1, 220), (LayerY, "Y", 18, 0, 320));
     }
 

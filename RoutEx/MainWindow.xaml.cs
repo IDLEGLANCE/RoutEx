@@ -129,8 +129,38 @@ public sealed partial class MainWindow : Window
         ApplyGeneral(Settings.Current, false);
 
         Refresh();
+        InitUpdateCheck();
         Root.Loaded += (_, _) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => { InitRefreshGlow(); InitSettingsGlow(); UpdateSourceGlow(); });
     }
+
+    // ---- Update check (at most once per day, also while waiting in the tray) ----
+    private DispatcherQueueTimer? _updateTimer;
+
+    private void InitUpdateCheck()
+    {
+        Settings.UpdateChecked += ShowUpdateDot;
+        Settings.Changed += _ => CheckForUpdates();
+        _updateTimer = DispatcherQueue.CreateTimer();
+        _updateTimer.Interval = TimeSpan.FromHours(1);
+        _updateTimer.Tick += (_, _) => CheckForUpdates();
+        _updateTimer.Start();
+        // Same soft glow as on the buttons; created once the dot has its size.
+        UpdateDotShape.SizeChanged += (_, _) => Glow.Create(UpdateDotGlow, Accent, 9, 0.9f,
+            new System.Numerics.Vector2(10, 10), Glow.Mask(UpdateDotShape));
+        ShowUpdateDot();
+        CheckForUpdates();
+    }
+
+    private async void CheckForUpdates()
+    {
+        if (!Settings.Current.AutoUpdate || !UpdateChecker.IsDue) return;
+        if (!await UpdateChecker.CheckAsync()) return;
+        Settings.ShowUpdateState();
+        ShowUpdateDot();
+    }
+
+    private void ShowUpdateDot() =>
+        UpdateDot.Visibility = UpdateChecker.Available != null ? Visibility.Visible : Visibility.Collapsed;
 
     // ---- Open and close the settings ----
     // The settings are transparent so that the grid background is visible there, too.

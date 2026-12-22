@@ -24,9 +24,10 @@
 | **Device detection** | New devices show up with *Refresh devices*, without resetting the ones you already set up. |
 | **Remembers everything** | Volume, delay, on or off, chosen apps, window size and position. A device that comes back is switched on again. |
 | **Tray and autostart** | Optional tray icon, start with Windows and start minimized. |
+| **Update check** | A dot on the settings button tells you when a newer version exists. Can be turned off. |
 | **Low latency** | The output buffer is 10, 20 or 30 ms. |
 
-**Private by design.** No account, no telemetry and no network access. Everything stays on your PC.
+**Private by design.** No account and no telemetry. Everything stays on your PC. The only network access is the update check: once a day RoutEx asks GitHub for the latest release and sends no personal data (GitHub sees your IP address, as with any web page). Nothing is downloaded or installed automatically, and you can turn the check off under *Settings → General*.
 
 ## Install
 
