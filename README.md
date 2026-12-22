@@ -4,7 +4,7 @@
 
 **Play your PC's sound on several devices at once.** Two pairs of headphones, or headphones and speakers, each with its own volume and delay.
 
-[![Version](https://img.shields.io/badge/version-26.12.1-B9A7FF?labelColor=262033)](../../releases)
+[![Version](https://img.shields.io/badge/version-26.12.2-B9A7FF?labelColor=262033)](../../releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-B9A7FF?labelColor=262033)](#install)
 [![Made with](https://img.shields.io/badge/made%20with-C%23%20%C2%B7%20WinUI%203-B9A7FF?labelColor=262033)](https://learn.microsoft.com/windows/apps/winui/winui3/)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-B9A7FF?labelColor=262033)](LICENSE)
@@ -20,7 +20,7 @@
 | **Several outputs** | Your default device is the source. Switch on any other output device and it plays a copy of the same sound. |
 | **Volume and mute** | A volume slider and a mute button for every device. |
 | **Delay** | Delay a device by up to 400 ms. |
-| **Sound per app** | Optionally send only chosen apps to a device. The apps keep playing on your default device too. |
+| **Sound per app** | Send only selected apps to a device, or all except some (for example a voice chat). The apps keep playing on your default device too. |
 | **Device detection** | New devices show up with *Refresh devices*, without resetting the ones you already set up. |
 | **Remembers everything** | Volume, delay, on or off, chosen apps, window size and position. A device that comes back is switched on again. |
 | **Tray and autostart** | Optional tray icon, start with Windows and start minimized. |
@@ -45,7 +45,7 @@ Requirements: Windows 10 (build 17763) or Windows 11, 64-bit. *Sound per app* ne
 
 **Delay.** Expand a row to set the delay for that device.
 
-**Apps.** Click the small badge on a device icon to choose which apps it plays. With nothing ticked it plays all sound.
+**Apps.** Click the small badge on a device icon. With **Only selected** you choose the apps you want to hear; none selected means every sound. With **All except** you mute single apps for that device. While an app is muted there, Windows system sounds are not copied.
 
 The source device is shown on top. Its slider controls the Windows volume of your default device. It cannot be delayed.
 
