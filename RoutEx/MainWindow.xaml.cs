@@ -92,7 +92,15 @@ public sealed partial class MainWindow : Window
         {
             if (_rows.TryGetValue(id, out var r)) r.ShowAppNote("Could not capture an app's sound: " + msg);
         });
-        Closed += (_, _) => { _tray.Dispose(); _service.Dispose(); _engine.Dispose(); };
+        Closed += (_, _) =>
+        {
+            _tray.Dispose();
+            _service.Dispose();
+            _engine.Dispose();
+            // Everything is saved and released here. Ending the process now avoids a crash inside
+            // Microsoft.UI.Xaml during its own teardown, which kept the busy cursor up for seconds.
+            Environment.Exit(0);
+        };
 
         InitSourceSlider();
 
