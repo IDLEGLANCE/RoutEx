@@ -24,9 +24,9 @@
                     <FontIcon x:Name="Icon" FontSize="26" Foreground="#1A1424" HorizontalAlignment="Center" VerticalAlignment="Center" />
 
                     <!-- App picker: small badge at the bottom right edge of the respective shape (position follows the shape). -->
-                    <Border x:Name="AppBadge" Width="24" Height="24" CornerRadius="12" BorderThickness="2" BorderBrush="#B9A7FF"
-                            Background="#1A1424" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed">
-                        <TextBlock x:Name="BadgeText" Text="&#x266A;" FontSize="12" FontWeight="SemiBold" Foreground="#B9A7FF"
+                    <Border x:Name="AppBadge" Width="24" Height="24" CornerRadius="8" BorderThickness="2" BorderBrush="#130F1B"
+                            Background="#B9A7FF" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed">
+                        <TextBlock x:Name="BadgeText" Text="&#x266A;" FontSize="12" FontWeight="SemiBold" Foreground="#1A1424"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                 </Grid>

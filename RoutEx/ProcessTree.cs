@@ -59,4 +59,35 @@ internal static class ProcessTree
         var pids = same.Select(e => e.Pid).ToHashSet();
         return same.Where(e => !pids.Contains(e.ParentPid)).Select(e => e.Pid).ToList();
     }
+
+    /// <summary>
+    /// Top-level processes of all given apps except the excluded ones. A process whose tree contains an excluded
+    /// app or RoutEx itself is skipped, and nested roots are dropped so that no sound is captured twice.
+    /// </summary>
+    public static List<int> RootsExcept(IEnumerable<string> names, string[] excluded, List<Entry> all)
+    {
+        var parent = new Dictionary<int, int>();
+        foreach (var e in all) parent[e.Pid] = e.ParentPid;
+
+        IEnumerable<int> Ancestors(int pid)
+        {
+            var seen = new HashSet<int> { pid };
+            while (parent.TryGetValue(pid, out var up) && up > 0 && seen.Add(up)) yield return pid = up;
+        }
+
+        var blocked = new HashSet<int>();
+        var mustNotContain = all.Where(e => excluded.Contains(e.Name, StringComparer.OrdinalIgnoreCase))
+                                .Select(e => e.Pid).Append(Environment.ProcessId);
+        foreach (var pid in mustNotContain)
+        {
+            blocked.Add(pid);
+            blocked.UnionWith(Ancestors(pid));
+        }
+
+        var roots = names.Where(n => !excluded.Contains(n, StringComparer.OrdinalIgnoreCase))
+                         .SelectMany(n => Roots(n, all))
+                         .Where(pid => !blocked.Contains(pid))
+                         .ToHashSet();
+        return roots.Where(pid => !Ancestors(pid).Any(roots.Contains)).ToList();
+    }
 }

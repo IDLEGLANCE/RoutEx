@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
@@ -76,14 +76,15 @@ public sealed partial class DeviceRow : UserControl
     }
 
     /// <summary>Restores saved settings without raising events (call before connecting the events).</summary>
-    public void Restore(bool on, double volume01, int delayMs, bool muted, string[]? apps = null)
+    public void Restore(bool on, double volume01, int delayMs, bool muted, string[]? apps = null,
+        bool except = false, string[]? excluded = null)
     {
-        if (apps != null)
-        {
-            _apps.Clear();
-            _apps.AddRange(apps);
-            UpdateBadge();
-        }
+        _apps.Clear();
+        _apps.AddRange(apps ?? Array.Empty<string>());
+        _excluded.Clear();
+        _excluded.AddRange(excluded ?? Array.Empty<string>());
+        _except = except;
+        UpdateBadge();
         if (!_isSource)
         {
             _silent = true;
@@ -193,19 +194,27 @@ public sealed partial class DeviceRow : UserControl
     private static readonly bool AppCaptureSupported = Environment.OSVersion.Version.Build >= 20348;
 
     private readonly List<string> _apps = new();
+    private readonly List<string> _excluded = new();
+    private bool _except;
+    private readonly List<(Border Pill, TextBlock Label, bool Except)> _modes = new();
+    private TextBlock? _flyHint;
+    private Viewbox? _flyBox;
     private Flyout? _flyout;
     private StackPanel? _flyItems;
     private ScrollViewer? _flyScroll;
-    private Border? _flyFoot;
     private const int MaxVisibleApps = 3;
     private TextBlock? _flyEmpty, _flyNote;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _appTimer;
     private string _appSig = "";
 
-    /// <summary>null = all of the source's sound (nothing chosen), otherwise the names of the chosen apps.</summary>
-    public string[]? Apps => _apps.Count > 0 ? _apps.ToArray() : null;
+    /// <summary>The list of the current mode: the chosen apps, or the left out ones. null = all sound.</summary>
+    public string[]? Apps => Active.Count > 0 ? Active.ToArray() : null;
+    public bool ExceptMode => _except;
+    public string[]? OnlyApps => _apps.Count > 0 ? _apps.ToArray() : null;
+    public string[]? ExcludedApps => _excluded.Count > 0 ? _excluded.ToArray() : null;
+    private List<string> Active => _except ? _excluded : _apps;
 
-    public event Action<DeviceRow, string[]?>? AppsChanged;
+    public event Action<DeviceRow>? AppsChanged;
 
     // The badge sits at the edge of the shape at the bottom right (45°) and follows the shape when switching on/off.
     private static readonly int BadgeIdx = Enumerable.Range(0, N).MinBy(i => Math.Abs(Theta[i] - Math.PI / 4));
@@ -216,7 +225,7 @@ public sealed partial class DeviceRow : UserControl
     {
         AppBadge.RenderTransform = _badgeMove;
         AppBadge.BackgroundTransition = new BrushTransition { Duration = TimeSpan.FromMilliseconds(160) };
-        AppBadge.PointerEntered += (_, _) => { if (_apps.Count == 0) AppBadge.Background = new SolidColorBrush(Chip); };
+        AppBadge.PointerEntered += (_, _) => AppBadge.Background = new SolidColorBrush(AccentLight);
         AppBadge.PointerExited += (_, _) => UpdateBadge();
         AppBadge.IsDoubleTapEnabled = false;
         AppBadge.Tapped += (_, e) =>
@@ -239,14 +248,16 @@ public sealed partial class DeviceRow : UserControl
 
     private void UpdateBadge()
     {
-        var set = _apps.Count > 0;
-        // Without a selection a down arrow (opens the picker), with a selection the number of apps.
-        BadgeText.Text = set ? _apps.Count.ToString() : "\uE70D";
+        var set = Active.Count > 0;
+        // Without a selection a down arrow (opens the picker), with a selection the number of apps
+        // (with a minus sign for left out apps).
+        BadgeText.Text = !set ? "\uE70D" : _except ? "\u2212" + Active.Count : Active.Count.ToString();
         BadgeText.FontFamily = set ? FontFamily : IconFont;
         BadgeText.FontSize = set ? 12 : 10;
-        BadgeText.Foreground = new SolidColorBrush(set ? Dark : _accent);
-        AppBadge.Background = new SolidColorBrush(set ? _accent : Dark);
-        AppBadge.BorderBrush = new SolidColorBrush(_accent);
+        BadgeText.Foreground = new SolidColorBrush(Dark);
+        AppBadge.Background = new SolidColorBrush(_accent);
+        // The dark rim lifts the badge off the device shape.
+        AppBadge.BorderBrush = new SolidColorBrush(BadgeRim);
 
         // The badge only exists on an enabled additional device: it fades out when switching off.
         var show = _on && !_isSource;
@@ -264,6 +275,8 @@ public sealed partial class DeviceRow : UserControl
     }
 
     private bool _badgeShown;
+    private static readonly Color AccentLight = Color.FromArgb(255, 0xD3, 0xC7, 0xFF); // badge hover
+    private static readonly Color BadgeRim = Color.FromArgb(255, 0x13, 0x0F, 0x1B);
 
     private void EnsureFlyout()
     {
@@ -279,17 +292,11 @@ public sealed partial class DeviceRow : UserControl
             FontSize = 12, Foreground = new SolidColorBrush(OffIcon), TextAlignment = TextAlignment.Center,
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4, 12, 6), Visibility = Visibility.Collapsed,
         };
-        var foot = _flyFoot = new Border
+        // One short explanation of the current mode, directly under the switch.
+        _flyHint = new TextBlock
         {
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255)),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Margin = new Thickness(6, 4, 6, 2),
-            Padding = new Thickness(8, 10, 8, 6),
-            Child = new TextBlock
-            {
-                Text = "Nothing ticked = all sound. Apps keep playing on your default device too.",
-                FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(OffIcon),
-            },
+            FontSize = 12, Foreground = new SolidColorBrush(OffIcon), TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
         };
         // Fixed width (presenter 300 minus border and padding), otherwise long app names and the check mark get cut off.
         var stack = new StackPanel { Width = 286 };
@@ -301,24 +308,17 @@ public sealed partial class DeviceRow : UserControl
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalScrollMode = ScrollMode.Disabled,
         };
+        stack.Children.Add(BuildModeSwitch());
+        stack.Children.Add(_flyHint);
         stack.Children.Add(_flyScroll);
         stack.Children.Add(_flyEmpty);
         stack.Children.Add(_flyNote);
-        stack.Children.Add(foot);
 
-        var style = new Style(typeof(FlyoutPresenter));
-        style.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromArgb(255, 0x13, 0x0F, 0x1B))));
-        style.Setters.Add(new Setter(Control.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255))));
-        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
-        style.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(20)));
-        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6)));
-        style.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 300.0));
-        style.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 300.0));
-
+        // The Viewbox lets the popup grow with the window content (see UiScale).
+        _flyBox = new Viewbox { Child = stack };
         _flyout = new Flyout
         {
-            Content = stack,
-            FlyoutPresenterStyle = style,
+            Content = _flyBox,
             // Opens under the badge, left-aligned, and stays inside the window.
             Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft,
         };
@@ -335,26 +335,93 @@ public sealed partial class DeviceRow : UserControl
         _flyout.Closed += (_, _) => _appTimer?.Stop();
     }
 
+    private static Style PresenterStyle(double zoom)
+    {
+        var style = new Style(typeof(FlyoutPresenter));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromArgb(255, 0x13, 0x0F, 0x1B))));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255))));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
+        style.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(20 * zoom)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6)));
+        style.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 286 * zoom + 14));
+        style.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 286 * zoom + 14));
+        return style;
+    }
+
+    // Segmented choice "Only selected" / "All except" at the top of the app picker.
+    private Border BuildModeSwitch()
+    {
+        var row = new Grid { ColumnSpacing = 4 };
+        foreach (var except in new[] { false, true })
+        {
+            var label = new TextBlock
+            {
+                Text = except ? "All except" : "Only selected", FontSize = 12,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
+            var pill = new Border
+            {
+                Height = 28, CornerRadius = new CornerRadius(14), Child = label,
+                BackgroundTransition = new BrushTransition { Duration = TimeSpan.FromMilliseconds(140) },
+            };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(pill, row.ColumnDefinitions.Count - 1);
+            row.Children.Add(pill);
+            _modes.Add((pill, label, except));
+            Taps.NoDoubleTap(pill);
+            pill.Tapped += (_, e) =>
+            {
+                e.Handled = true;
+                if (_except == except) return;
+                _except = except;
+                PaintModes();
+                RebuildApps(true);
+                UpdateBadge();
+                AppsChanged?.Invoke(this);
+            };
+        }
+        PaintModes();
+        return new Border
+        {
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255)), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(19), Padding = new Thickness(4), Margin = new Thickness(2, 2, 2, 6), Child = row,
+        };
+    }
+
+    private void PaintModes()
+    {
+        foreach (var (pill, label, except) in _modes)
+        {
+            var on = except == _except;
+            pill.Background = new SolidColorBrush(on ? _accent : Color.FromArgb(0, Chip.R, Chip.G, Chip.B));
+            label.Foreground = new SolidColorBrush(on ? Dark : OffIcon);
+            label.FontWeight = on ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        }
+        if (_flyHint != null)
+            _flyHint.Text = _except
+                ? "Click an app to mute it for this device."
+                : "Select the apps you want to hear for this device.\nNone selected means every sound.";
+    }
+
     private void OpenAppPicker()
     {
         EnsureFlyout();
         RebuildApps(true);
 
         // Room under the badge down to the bottom edge of the window: the list height is limited so that the flyout
-        // does not flip upwards and does not stick out over the edge (border/padding about 14, hint line about 66).
-        // At most 3 apps are visible, from the fourth on the list scrolls. If the room under the badge is not enough
-        // for the list and the hint line, the hint line is dropped so that all 3 apps stay visible.
-        if (AppBadge.XamlRoot is { } root && _flyScroll != null && _flyFoot != null)
+        // does not flip upwards and does not stick out over the edge.
+        // At most 3 apps are visible, from the fourth on the list scrolls.
+        if (AppBadge.XamlRoot is { } root && _flyScroll != null)
         {
-            const double ItemH = 44, Gap = 2, Chrome = 14, FootH = 66;
-            var below = AppBadge.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0)).Y + 24;
-            var room = root.Size.Height - below - 20;
-            var n = Math.Clamp(_flyItems?.Children.Count ?? 1, 1, MaxVisibleApps);
-            var listH = n * ItemH + (n - 1) * Gap;
-            var footFits = room >= Chrome + listH + FootH;
-            _flyFoot.Visibility = footFits ? Visibility.Visible : Visibility.Collapsed;
+            // Chrome = border, padding, mode switch and the explanation under it.
+            const double ItemH = 44, Gap = 2, Chrome = 14 + 46 + 41;
+            var zoom = UiScale.Zoom;
+            _flyBox!.Width = 286 * zoom;
+            _flyout!.FlyoutPresenterStyle = PresenterStyle(zoom);
+            var below = AppBadge.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0)).Y + 24 * zoom;
+            var room = (root.Size.Height - below) / zoom - 20; // in unscaled units
             var cap = MaxVisibleApps * ItemH + (MaxVisibleApps - 1) * Gap;
-            _flyScroll.MaxHeight = Math.Max(2 * ItemH, Math.Min(cap, room - Chrome - (footFits ? FootH : 0)));
+            _flyScroll.MaxHeight = Math.Max(2 * ItemH, Math.Min(cap, room - Chrome));
         }
         _flyout!.ShowAt(AppBadge);
     }
@@ -375,7 +442,7 @@ public sealed partial class DeviceRow : UserControl
         var keys = running.Select(a => a.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var items = new List<AppEntry>(running);
         // Chosen apps that are not running right now stay visible (dimmed) so that they can be unchosen again.
-        foreach (var k in _apps)
+        foreach (var k in Active)
             if (!keys.Contains(k)) items.Add(new AppEntry(k, k, false, false, null));
         items = items.OrderByDescending(a => a.Playing).ThenByDescending(a => a.Running)
                      .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -398,14 +465,18 @@ public sealed partial class DeviceRow : UserControl
         _flyNote.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private bool IsPicked(string key) => _apps.Contains(key, StringComparer.OrdinalIgnoreCase);
+    private bool IsPicked(string key) => Active.Contains(key, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether the device plays this app according to the current mode.</summary>
+    private bool Plays(string key) => _except ? !IsPicked(key) : IsPicked(key);
 
     private Border BuildAppItem(AppEntry a)
     {
         var clear = Color.FromArgb(0, Chip.R, Chip.G, Chip.B);
         var icon = new TextBlock
         {
-            Text = a.Playing ? "\uE767" : "\uE74F",
+            // "All except": the icon shows whether the app is copied; "Only these": whether it is playing now.
+            Text = (_except ? !IsPicked(a.Key) : a.Playing) ? "\uE767" : "\uE74F",
             FontFamily = IconFont,
             FontSize = 13,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -423,7 +494,7 @@ public sealed partial class DeviceRow : UserControl
         disc.Children.Add(poly);
         disc.Children.Add(icon);
 
-        double p = IsPicked(a.Key) ? 1 : 0, from = p, to = p;
+        double p = Plays(a.Key) ? 1 : 0, from = p, to = p;
         DateTime t0 = DateTime.UtcNow;
         bool animating = false;
 
@@ -500,11 +571,13 @@ public sealed partial class DeviceRow : UserControl
         item.Tapped += (_, e) =>
         {
             e.Handled = true;
-            var at = _apps.FindIndex(k => k.Equals(a.Key, StringComparison.OrdinalIgnoreCase));
-            if (at >= 0) _apps.RemoveAt(at); else _apps.Add(a.Key);
-            Morph(at < 0);
+            var list = Active;
+            var at = list.FindIndex(k => k.Equals(a.Key, StringComparison.OrdinalIgnoreCase));
+            if (at >= 0) list.RemoveAt(at); else list.Add(a.Key);
+            if (_except) icon.Text = Plays(a.Key) ? "\uE767" : "\uE74F";
+            Morph(Plays(a.Key));
             UpdateBadge();
-            AppsChanged?.Invoke(this, Apps);
+            AppsChanged?.Invoke(this);
         };
         // If the list is rebuilt while an entry is still animating, detach the handler cleanly.
         item.Unloaded += (_, _) => { if (animating) { CompositionTarget.Rendering -= Frame; animating = false; } };

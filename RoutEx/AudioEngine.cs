@@ -1,11 +1,12 @@
-﻿using NAudio.CoreAudioApi;
+using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 
 namespace RoutEx;
 
-/// <summary>State the interface reports to the engine for each device. Apps = null: all of the source's sound.</summary>
-public record OutputState(string Id, bool On, double Volume01, bool Muted, int DelayMs = 0, string[]? Apps = null);
+/// <summary>State the interface reports to the engine for each device. Apps = null: all of the source's sound.
+/// Except = true: Apps are the ones to leave out.</summary>
+public record OutputState(string Id, bool On, double Volume01, bool Muted, int DelayMs = 0, string[]? Apps = null, bool Except = false);
 
 /// <summary>
 /// Captures the sound of the default device (loopback) and plays it in parallel on all
@@ -179,19 +180,19 @@ public sealed class AudioEngine : IDisposable
     {
         lock (_lock)
         {
-            var apps = _wanted.TryGetValue(id, out var old) ? old.Apps : null;
-            _wanted[id] = new OutputState(id, on, volume01, muted, delayMs, apps);
+            _wanted.TryGetValue(id, out var old);
+            _wanted[id] = new OutputState(id, on, volume01, muted, delayMs, old?.Apps, old?.Except ?? false);
             Reconcile();
         }
     });
 
-    /// <summary>Chooses which apps a device plays. null = all of the source's sound.</summary>
-    public void SetApps(string id, string[]? apps) => Post(() =>
+    /// <summary>Chooses which apps a device plays (or leaves out). null = all of the source's sound.</summary>
+    public void SetApps(string id, string[]? apps, bool except) => Post(() =>
     {
         lock (_lock)
         {
             if (!_wanted.TryGetValue(id, out var s)) return;
-            _wanted[id] = s with { Apps = apps };
+            _wanted[id] = s with { Apps = apps, Except = except };
             Reconcile();
         }
     });
@@ -426,8 +427,18 @@ public sealed class AudioEngine : IDisposable
 
         var procs = ProcessTree.Snapshot();
         var want = new HashSet<int>();
-        foreach (var name in s.Apps)
-            foreach (var pid in ProcessTree.Roots(name, procs)) want.Add(pid);
+        if (s.Except)
+        {
+            // "All except": Windows can only exclude a single process tree, and that capture would also
+            // pick up RoutEx's own output (feedback). So every other app is captured on its own.
+            var names = AppSessions.List().Select(a => a.Key).ToList();
+            want.UnionWith(ProcessTree.RootsExcept(names, s.Apps, procs));
+        }
+        else
+        {
+            foreach (var name in s.Apps)
+                foreach (var pid in ProcessTree.Roots(name, procs)) want.Add(pid);
+        }
 
         foreach (var key in o.Sources.Keys.ToList())
             if (!want.Contains(int.Parse(key[1..]))) RemoveSource(o, key);

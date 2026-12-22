@@ -4,6 +4,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:RoutEx">
 
+    <!-- Host fills the window; the Viewbox zooms the whole content on large screens (see UiScale). -->
+    <Grid x:Name="Host" Background="#0E0B14">
+    <Viewbox HorizontalAlignment="Left" VerticalAlignment="Top">
     <Grid x:Name="Root" Background="#0E0B14" RequestedTheme="Dark">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
@@ -17,11 +20,17 @@
             <TextBlock Text="RoutEx" FontFamily="Bahnschrift" FontSize="16" Foreground="#F4EFFA" VerticalAlignment="Center" />
         </Grid>
 
-        <ScrollViewer x:Name="MainScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Padding="32,0,32,32">
+        <!-- Source and header stay in place; only the device list scrolls. -->
+        <Grid x:Name="MainScroll" Grid.Row="1" Padding="32,0,32,32">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
+            <StackPanel>
                 <TextBlock Text="SOURCE" FontSize="12" CharacterSpacing="100" Foreground="#A79FB8" Margin="6,0,0,10" />
-                <Border x:Name="SourceCard" Background="#B3130F1B" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="26" Margin="0,0,0,24">
+                <Border x:Name="SourceCard" Background="#B3130F1B" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="26" Margin="0,0,0,16">
                     <Grid Padding="22,14" ColumnSpacing="18">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="56" />
@@ -46,47 +55,62 @@
                                    Foreground="#F4EFFA" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
+            </StackPanel>
 
-                <TextBlock Text="OUTPUT DEVICES" FontSize="12" CharacterSpacing="100" Foreground="#A79FB8" Margin="6,0,0,10" />
-                <Border x:Name="DevicesCard" Background="#B3130F1B" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="26">
+            <Grid Grid.Row="1" Margin="0,0,0,10" ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="OUTPUT DEVICES" FontSize="12" CharacterSpacing="100" Foreground="#A79FB8"
+                           Margin="6,0,0,0" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Height="36" Padding="16,0" CornerRadius="18" Background="#B3130F1B"
+                        BorderBrush="#1FFFFFFF" BorderThickness="1" Click="OnRefresh"
+                        UseSystemFocusVisuals="False" FocusVisualPrimaryThickness="0" FocusVisualSecondaryThickness="0">
+                    <Button.Resources>
+                        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#262033" />
+                        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#262033" />
+                        <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#1FFFFFFF" />
+                        <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#1FFFFFFF" />
+                    </Button.Resources>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Grid x:Name="RefreshHost" Width="22" Height="22" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform>
+                                <RotateTransform x:Name="RefreshRot" />
+                            </Grid.RenderTransform>
+                            <Grid x:Name="RefreshGlow" />
+                            <TextBlock x:Name="RefreshIcon" Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       FontSize="14" Foreground="#A79FB8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Text="Refresh devices" FontSize="13" Foreground="#A79FB8" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <!-- Deliberately not a button: the default Windows states would flash briefly on hover. -->
+                <Border Grid.Column="2" x:Name="SettingsBtn" Width="36" Height="36" CornerRadius="18" Background="#B3130F1B"
+                        BorderBrush="#1FFFFFFF" BorderThickness="1" ToolTipService.ToolTip="Settings">
+                    <Grid Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Grid x:Name="SettingsGlow" />
+                        <TextBlock x:Name="SettingsIcon" Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="16" Foreground="#A79FB8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Border x:Name="DevicesCard" Grid.Row="2" VerticalAlignment="Top" Background="#B3130F1B" BorderBrush="#1FFFFFFF"
+                    BorderThickness="1" CornerRadius="26">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <StackPanel x:Name="DeviceList" />
                         <TextBlock x:Name="EmptyText" Text="No output devices found" Foreground="#A79FB8"
                                    HorizontalAlignment="Center" Margin="0,28" Visibility="Collapsed" />
-                        <Border BorderBrush="#1FFFFFFF" BorderThickness="0,1,0,0">
-                          <Grid>
-                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,16"
-                                    Background="Transparent" BorderThickness="0" CornerRadius="0" Click="OnRefresh"
-                                    UseSystemFocusVisuals="False" FocusVisualPrimaryThickness="0" FocusVisualSecondaryThickness="0">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <Grid x:Name="RefreshHost" Width="22" Height="22" RenderTransformOrigin="0.5,0.5">
-                                        <Grid.RenderTransform>
-                                            <RotateTransform x:Name="RefreshRot" />
-                                        </Grid.RenderTransform>
-                                        <Grid x:Name="RefreshGlow" />
-                                        <TextBlock x:Name="RefreshIcon" Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                                   FontSize="14" Foreground="#A79FB8" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Grid>
-                                    <TextBlock Text="Refresh devices" Foreground="#A79FB8" />
-                                </StackPanel>
-                            </Button>
-                            <!-- Deliberately not a button: the default Windows states would flash briefly on hover. -->
-                            <Border x:Name="SettingsBtn" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0"
-                                    Width="32" Height="32" CornerRadius="10" Background="Transparent"
-                                    ToolTipService.ToolTip="Settings">
-                                <Grid Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Grid x:Name="SettingsGlow" />
-                                    <TextBlock x:Name="SettingsIcon" Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                               FontSize="16" Foreground="#A79FB8" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Grid>
-                            </Border>
-                          </Grid>
-                        </Border>
                     </StackPanel>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
+                </ScrollViewer>
+            </Border>
+        </Grid>
 
         <local:SettingsPage x:Name="Settings" Grid.Row="1" Visibility="Collapsed" />
+    </Grid>
+    </Viewbox>
     </Grid>
 </Window>

@@ -4,7 +4,8 @@ namespace RoutEx;
 
 /// <summary>Saved settings of a device.</summary>
 /// <summary>Apps = null: all of the source's sound, otherwise only the sound of the chosen apps (process names).</summary>
-public record DeviceSettings(bool On, double Volume, int Delay, bool Muted, string[]? Apps = null);
+public record DeviceSettings(bool On, double Volume, int Delay, bool Muted, string[]? Apps = null,
+    bool Except = false, string[]? Excluded = null);
 
 /// <summary>General settings from the "General" tab.</summary>
 public record GeneralSettings(bool StartWithWindows, bool RunInTray, bool StartMinimized, int BufferMs)

@@ -1,4 +1,4 @@
-﻿using Microsoft.UI;
+using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -53,6 +53,7 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBarGrid);
         RestoreWindow();
+        InitScaling();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico"));
         // With "Keep running in tray" closing only hides the window: RoutEx keeps running in the background.
         AppWindow.Closing += (_, args) =>
@@ -155,21 +156,71 @@ public sealed partial class MainWindow : Window
         sb.Begin();
     }
 
-    // ---- Remember window size and position ----
+    // ---- Remember window size and position, scaled to the screen ----
+    private double _factor = 1;
+    private DispatcherQueueTimer? _scaleTimer;
+
+    private IntPtr Handle => WinRT.Interop.WindowNative.GetWindowHandle(this);
+
     private void RestoreWindow()
     {
         var s = WindowStore.Load();
         if (s != null && s.W >= 400 && s.H >= 300)
         {
-            var rect = new RectInt32(s.X, s.Y, s.W, s.H);
             // Only apply if the window is still on a screen (e.g. monitor unplugged).
-            if (DisplayArea.GetFromRect(rect, DisplayAreaFallback.None) != null)
+            if (DisplayArea.GetFromRect(new RectInt32(s.X, s.Y, s.W, s.H), DisplayAreaFallback.None) is { } area)
             {
-                AppWindow.MoveAndResize(rect);
+                AppWindow.Move(new PointInt32(s.X, s.Y));
+                (_factor, UiScale.Zoom) = UiScale.For(AppWindow, Handle);
+                // The saved size belongs to the factor it was saved with.
+                var ratio = _factor / (s.K > 0 ? s.K : 1);
+                int w = (int)Math.Round(s.W * ratio), h = (int)Math.Round(s.H * ratio);
+                var work = area.WorkArea;
+                // A window that has grown must not stick out over the edge.
+                int x = ratio > 1 ? Math.Max(work.X, Math.Min(s.X, work.X + work.Width - w)) : s.X;
+                int y = ratio > 1 ? Math.Max(work.Y, Math.Min(s.Y, work.Y + work.Height - h)) : s.Y;
+                AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
                 return;
             }
         }
-        AppWindow.Resize(new SizeInt32(1023, 658));
+        (_factor, UiScale.Zoom) = UiScale.For(AppWindow, Handle);
+        AppWindow.Resize(new SizeInt32((int)Math.Round(UiScale.BaseWidth * _factor),
+                                       (int)Math.Round(UiScale.BaseHeight * _factor)));
+    }
+
+    // Follows the window to another screen (debounced, so nothing jumps while dragging).
+    private void InitScaling()
+    {
+        _scaleTimer = DispatcherQueue.CreateTimer();
+        _scaleTimer.Interval = TimeSpan.FromMilliseconds(400);
+        _scaleTimer.IsRepeating = false;
+        _scaleTimer.Tick += (_, _) => Rescale();
+        void Restart() { _scaleTimer.Stop(); _scaleTimer.Start(); }
+
+        AppWindow.Changed += (_, e) => { if (e.DidPositionChange) Restart(); };
+        Host.SizeChanged += (_, _) => FitContent();
+        Host.Loaded += (_, _) => { FitContent(); Host.XamlRoot.Changed += (_, _) => Restart(); };
+    }
+
+    private void Rescale()
+    {
+        var (factor, zoom) = UiScale.For(AppWindow, Handle);
+        _factor = factor;
+        var ratio = zoom / UiScale.Zoom;
+        if (Math.Abs(ratio - 1) < 0.001) return;
+        UiScale.Zoom = zoom;
+        FitContent();
+        // Windows already resizes the window for its own scaling, so only the extra zoom is applied here.
+        if (AppWindow.Presenter is OverlappedPresenter p && p.State != OverlappedPresenterState.Restored) return;
+        var size = AppWindow.Size;
+        AppWindow.Resize(new SizeInt32((int)Math.Round(size.Width * ratio), (int)Math.Round(size.Height * ratio)));
+    }
+
+    private void FitContent()
+    {
+        if (Host.ActualWidth <= 0 || Host.ActualHeight <= 0) return;
+        Root.Width = Host.ActualWidth / UiScale.Zoom;
+        Root.Height = Host.ActualHeight / UiScale.Zoom;
     }
 
     private void SaveWindow()
@@ -178,7 +229,7 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter p && p.State != OverlappedPresenterState.Restored) return;
         var pos = AppWindow.Position;
         var size = AppWindow.Size;
-        WindowStore.Save(new WindowState(pos.X, pos.Y, size.Width, size.Height));
+        WindowStore.Save(new WindowState(pos.X, pos.Y, size.Width, size.Height, _factor));
     }
 
     // ---- Glow on the refresh icon ----
@@ -193,7 +244,7 @@ public sealed partial class MainWindow : Window
         visual.Offset = new System.Numerics.Vector3((22 - size.X) / 2, (22 - size.Y) / 2, 0);
         // Background and icon color cross-fade softly (without the Windows default states that flash white briefly).
         var hoverBg = new Microsoft.UI.Xaml.Media.SolidColorBrush(Color.FromArgb(255, 0x26, 0x20, 0x33));
-        var idleBg = new Microsoft.UI.Xaml.Media.SolidColorBrush(Color.FromArgb(0, 0x26, 0x20, 0x33));
+        var idleBg = new Microsoft.UI.Xaml.Media.SolidColorBrush(Color.FromArgb(0xB3, 0x13, 0x0F, 0x1B));
         var iconBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Color.FromArgb(255, 0xA7, 0x9F, 0xB8));
         SettingsBtn.Background = idleBg;
         SettingsIcon.Foreground = iconBrush;
@@ -262,7 +313,8 @@ public sealed partial class MainWindow : Window
         _saved.TryGetValue(r.DeviceId, out var old);
         // The volume of the source belongs to Windows and is not remembered as a device setting.
         var vol = r.IsSource && old != null ? old.Volume : r.Volume01;
-        _saved[r.DeviceId] = new DeviceSettings(r.IsOn && !r.IsSource, vol, r.DelayMs, r.IsMuted, r.Apps);
+        _saved[r.DeviceId] = new DeviceSettings(r.IsOn && !r.IsSource, vol, r.DelayMs, r.IsMuted,
+            r.OnlyApps, r.ExceptMode, r.ExcludedApps);
     }
 
     private void ScheduleSave(DeviceRow r)
@@ -390,12 +442,12 @@ public sealed partial class MainWindow : Window
             {
                 row = new DeviceRow(d, Accent, false, ShapeCatalog.ShapeFor(d.Id));
                 // Restore saved settings (also after unplugging/restart).
-                if (_saved.TryGetValue(d.Id, out var s)) row.Restore(s.On, s.Volume, s.Delay, s.Muted, s.Apps);
+                if (_saved.TryGetValue(d.Id, out var s)) row.Restore(s.On, s.Volume, s.Delay, s.Muted, s.Apps, s.Except, s.Excluded);
                 row.PowerChanged += (r, on) => { _engine.SetPower(r.DeviceId, on, r.Volume01, r.IsMuted, r.DelayMs); ScheduleSave(r); };
                 row.DelayChanged += (r, ms) => { _engine.SetDelay(r.DeviceId, ms); ScheduleSave(r); };
                 row.VolumeChanged += (r, v) => { _engine.SetVolume(r.DeviceId, v); ScheduleSave(r); };
                 row.MuteChanged += (r, m) => { _engine.SetMuted(r.DeviceId, m); ScheduleSave(r); };
-                row.AppsChanged += (r, apps) => { _engine.SetApps(r.DeviceId, apps); ScheduleSave(r); };
+                row.AppsChanged += r => { _engine.SetApps(r.DeviceId, r.Apps, r.ExceptMode); ScheduleSave(r); };
                 _rows[d.Id] = row;
                 DeviceList.Children.Add(row);
             }
@@ -404,7 +456,7 @@ public sealed partial class MainWindow : Window
         // Match the engine to the visible state (source, enabled devices, volume).
         _engine.Apply(
             sourceId,
-            _rows.Values.Select(r => new OutputState(r.DeviceId, r.IsOn, r.Volume01, r.IsMuted, r.DelayMs, r.Apps)));
+            _rows.Values.Select(r => new OutputState(r.DeviceId, r.IsOn, r.Volume01, r.IsMuted, r.DelayMs, r.Apps, r.ExceptMode)));
         for (int i = 0; i < DeviceList.Children.Count; i++)
             ((DeviceRow)DeviceList.Children[i]).SetFirst(i == 0);
         EmptyText.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;

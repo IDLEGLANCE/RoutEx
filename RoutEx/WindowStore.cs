@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace RoutEx;
 
-public record WindowState(int X, int Y, int W, int H);
+public record WindowState(int X, int Y, int W, int H, double K = 1);
 
 /// <summary>Remembers window size and position between starts (%LOCALAPPDATA%\RoutEx\window.json).</summary>
 public static class WindowStore
