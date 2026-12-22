@@ -22,7 +22,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Version in the format YY.MM.N (year, month, running number within the month) -->
-    <Version>26.12.1</Version>
+    <Version>26.12.2</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- Privacy: no folder or user names of the build machine in the finished files. -->
     <Deterministic>true</Deterministic>
